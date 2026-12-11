@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Planilha Controle Financeiro Interativa</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        --bg: #edf1f5;
+        --surface: #ffffff;
+        --surface-2: #f4f7fa;
+        --ink: #14202e;
+        --ink-soft: #4b5b6c;
+        --line: #d5dde5;
+        --brand: #0b6e6e;
+        --brand-strong: #084f52;
+        --brand-soft: #e0f0ef;
+        --green: #178a4c;
+        --green-soft: #e2f3e9;
+        --red: #c62f3b;
+        --red-soft: #fbe7e9;
+        --amber: #9a6a00;
+        --amber-bg: #fdf3d3;
+        --amber-line: #e3c766;
+        --shadow: 0 1px 2px rgba(16, 32, 48, .06), 0 8px 24px rgba(16, 32, 48, .06);
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a1119;
+          --surface: #121e2c;
+          --surface-2: #0e1826;
+          --ink: #e8eff6;
+          --ink-soft: #9db0c2;
+          --line: #26374a;
+          --brand: #2fb3a8;
+          --brand-strong: #7fd8cf;
+          --brand-soft: #10322f;
+          --green: #3ecf7f;
+          --green-soft: #0f2e1f;
+          --red: #ff6b76;
+          --red-soft: #3a161c;
+          --amber: #f2cd6b;
+          --amber-bg: #2e2710;
+          --amber-line: #6b5a1e;
+          --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Archivo", "Segoe UI", system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+      }
+      .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; }
+
+      header.topo { padding: 10px 0 4px; }
+      .marca { font-size: .86rem; font-weight: 600; letter-spacing: .02em; color: var(--brand); margin: 0 0 6px; }
+      h1 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.12; margin: 0 0 8px; font-weight: 800; letter-spacing: -.01em; }
+      .sub { color: var(--ink-soft); margin: 0; max-width: 62ch; font-size: 1rem; }
+      h2 { font-size: 1.12rem; margin: 0 0 14px; font-weight: 700; }
+      h3 { font-size: .98rem; margin: 0 0 10px; font-weight: 700; }
+
+      .banner-exemplo {
+        display: none;
+        margin-top: 18px;
+        background: var(--amber-bg);
+        border: 1px solid var(--amber-line);
+        color: var(--ink);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+        font-size: .95rem;
+      }
+      .banner-exemplo.visivel { display: block; }
+      .banner-exemplo strong { color: var(--amber); }
+
+      /* ---------- Totais ---------- */
+      .totais { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+      .total-card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 16px 18px; box-shadow: var(--shadow);
+      }
+      .total-card .rotulo { font-size: .85rem; font-weight: 600; color: var(--ink-soft); margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+      .total-card .valor { font-size: clamp(1.35rem, 3.4vw, 1.8rem); font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+      .total-card .contagem { font-size: .82rem; color: var(--ink-soft); margin: 4px 0 0; }
+      .ponto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+      .ponto.verde { background: var(--green); }
+      .ponto.vermelho { background: var(--red); }
+      .ponto.marca { background: var(--brand); }
+      .valor.verde { color: var(--green); }
+      .valor.vermelho { color: var(--red); }
+      .selo {
+        display: inline-block; font-size: .78rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; margin-top: 6px;
+      }
+      .selo.lucro { background: var(--green-soft); color: var(--green); }
+      .selo.prejuizo { background: var(--red-soft); color: var(--red); }
+      .selo.zero { background: var(--surface-2); color: var(--ink-soft); border: 1px solid var(--line); }
+
+      /* ---------- Layout principal ---------- */
+      .grade { display: grid; grid-template-columns: 380px 1fr; gap: 14px; margin-top: 14px; align-items: start; }
+      .cartao {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 20px; box-shadow: var(--shadow);
+      }
+      .coluna-dir { display: grid; gap: 14px; }
+
+      /* ---------- Formulário ---------- */
+      .alternador { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 5px; margin-bottom: 16px; }
+      .alternador button {
+        border: 0; background: transparent; color: var(--ink-soft); font: inherit; font-weight: 700; font-size: .95rem;
+        border-radius: 7px; cursor: pointer; min-height: 2.75rem; padding: 8px;
+      }
+      .alternador button[aria-pressed="true"].tipo-receita { background: var(--green); color: #fff; }
+      .alternador button[aria-pressed="true"].tipo-despesa { background: var(--red); color: #fff; }
+      @media (prefers-color-scheme: dark) {
+        .alternador button[aria-pressed="true"].tipo-receita,
+        .alternador button[aria-pressed="true"].tipo-despesa { color: #0a1119; }
+      }
+      .campo { margin-bottom: 14px; }
+      .campo label { display: block; font-size: .88rem; font-weight: 600; margin-bottom: 6px; }
+      .campo input, .campo select {
+        width: 100%; font: inherit; font-size: 1rem; color: var(--ink);
+        background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; min-height: 2.75rem;
+      }
+      .campo input:focus, .campo select:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+      .dois { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .erro { display: none; color: var(--red); font-size: .88rem; font-weight: 600; margin: 0 0 12px; }
+      .erro.visivel { display: block; }
+
+      .btn {
+        font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; border-radius: 9px;
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        padding: 10px 16px; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      }
+      .btn:hover { border-color: var(--brand); color: var(--brand-strong); }
+      .btn.primario { background: var(--brand); border-color: var(--brand); color: #fff; width: 100%; }
+      .btn.primario:hover { background: var(--brand-strong); color: #fff; }
+      @media (prefers-color-scheme: dark) { .btn.primario { color: #06231f; } .btn.primario:hover { color: #06231f; } }
+      .btn.perigo:hover { border-color: var(--red); color: var(--red); }
+      .btn.secundario { width: 100%; margin-top: 8px; display: none; }
+      .btn.secundario.visivel { display: inline-flex; }
+
+      /* ---------- Ações ---------- */
+      .acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+      .acoes .btn { flex: 1 1 auto; }
+      .status {
+        display: none; margin-top: 14px; border-radius: var(--radius); padding: 12px 16px; font-size: .93rem;
+        background: var(--brand-soft); border: 1px solid var(--brand); color: var(--ink);
+      }
+      .status.visivel { display: block; }
+
+      /* ---------- Breakdown ---------- */
+      .bd-grupo + .bd-grupo { margin-top: 20px; }
+      .bd-linha { margin-bottom: 12px; }
+      .bd-linha:last-child { margin-bottom: 0; }
+      .bd-topo { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; margin-bottom: 5px; }
+      .bd-topo .nome { font-weight: 600; overflow-wrap: anywhere; }
+      .bd-topo .num { color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .bd-trilha { height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+      .bd-barra { height: 100%; border-radius: 999px; transition: width .35s ease; }
+      .bd-barra.verde { background: var(--green); }
+      .bd-barra.vermelha { background: var(--red); }
+      .vazio { color: var(--ink-soft); font-size: .92rem; margin: 0; }
+
+      /* ---------- Gráfico ---------- */
+      canvas#grafico { width: 100%; height: 240px; display: block; }
+      .legenda { display: flex; gap: 18px; font-size: .86rem; color: var(--ink-soft); margin-top: 10px; }
+      .legenda span { display: inline-flex; align-items: center; gap: 7px; }
+      .legenda .ponto { width: 11px; height: 11px; border-radius: 3px; }
+
+      /* ---------- Tabela ---------- */
+      .secao-tabela { margin-top: 14px; }
+      .tabela-wrap { overflow: hidden; }
+      table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+      th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      th { font-size: .8rem; font-weight: 700; color: var(--ink-soft); background: var(--surface-2); }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      td .desc { font-weight: 600; }
+      .tag { display: inline-block; font-size: .76rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+      .tag.receita { background: var(--green-soft); color: var(--green); }
+      .tag.despesa { background: var(--red-soft); color: var(--red); }
+      .linha-acoes { white-space: nowrap; text-align: right; }
+      .btn-mini {
+        font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; border-radius: 8px;
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        padding: 7px 12px; min-height: 2.25rem; margin-left: 6px;
+      }
+      .btn-mini:hover { border-color: var(--brand); color: var(--brand-strong); }
+      .btn-mini.excluir:hover { border-color: var(--red); color: var(--red); }
+      .linha-vazia td { text-align: center; color: var(--ink-soft); padding: 34px 16px; }
+
+      footer { margin-top: 30px; color: var(--ink-soft); font-size: .86rem; text-align: center; }
+
+      /* ---------- Modal ---------- */
+      .modal-fundo {
+        display: none; position: fixed; inset: 0; background: rgba(5, 12, 20, .55);
+        align-items: center; justify-content: center; padding: 18px; z-index: 50;
+      }
+      .modal-fundo.aberto { display: flex; }
+      .modal {
+        background: var(--surface); color: var(--ink); border-radius: var(--radius); border: 1px solid var(--line);
+        max-width: 430px; width: 100%; padding: 22px; box-shadow: var(--shadow);
+      }
+      .modal p { margin: 0 0 18px; font-size: 1rem; }
+      .modal .botoes { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+      .modal .btn.confirmar-perigo { background: var(--red); border-color: var(--red); color: #fff; }
+      .modal .btn.confirmar-perigo:hover { color: #fff; opacity: .9; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bd-barra { transition: none; }
+      }
+
+      @media (max-width: 860px) {
+        .grade { grid-template-columns: 1fr; }
+        .totais { grid-template-columns: 1fr; }
+        .acoes .btn { flex: 1 1 46%; }
+      }
+      @media (max-width: 640px) {
+        .dois { grid-template-columns: 1fr; }
+        table, thead, tbody, tr, td { display: block; }
+        thead { position: absolute; left: -9999px; top: -9999px; }
+        tr { border-bottom: 1px solid var(--line); padding: 10px 4px; }
+        td { border-bottom: 0; padding: 4px 12px; display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+        td::before { content: attr(data-rotulo); font-size: .78rem; font-weight: 700; color: var(--ink-soft); }
+        td.num { text-align: right; }
+        td.linha-acoes { justify-content: flex-end; }
+        td.linha-acoes::before { content: ""; }
+        .linha-vazia td { display: block; text-align: center; }
+        .linha-vazia td::before { content: ""; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topo">
+        <p class="marca">Nexus Cybersecurity · por Pedro Leal</p>
+        <h1>Controle financeiro</h1>
+        <p class="sub">Registre receitas e despesas, acompanhe os totais na hora, veja para onde o dinheiro está indo por categoria e o fluxo de cada dia. Comece do zero: nenhum lançamento vem preenchido.</p>
+      </header>
+
+      <div class="banner-exemplo" id="bannerExemplo" role="note">
+        <strong>Exemplo fictício:</strong> os lançamentos marcados como “Loja Exemplo” são dados de demonstração, criados apenas para mostrar como a planilha funciona. Eles não são de nenhum cliente real. Use o botão “Limpar tudo” para apagar o exemplo e começar com os seus números.
+      </div>
+
+      <section class="totais" aria-label="Totais">
+        <div class="total-card">
+          <p class="rotulo"><span class="ponto verde"></span>Receitas</p>
+          <p class="valor verde" id="totalReceitas">R$ 0,00</p>
+          <p class="contagem" id="contReceitas">0 lançamentos</p>
+        </div>
+        <div class="total-card">
+          <p class="rotulo"><span class="ponto vermelho"></span>Despesas</p>
+          <p class="valor vermelho" id="totalDespesas">R$ 0,00</p>
+          <p class="contagem" id="contDespesas">0 lançamentos</p>
+        </div>
+        <div class="total-card">
+          <p class="rotulo"><span class="ponto marca"></span>Resultado</p>
+          <p class="valor" id="totalResultado">R$ 0,00</p>
+          <span class="selo zero" id="seloResultado">Sem movimentação</span>
+        </div>
+      </section>
+
+      <div class="grade">
+        <section class="cartao" aria-labelledby="tituloForm">
+          <h2 id="tituloForm">Novo lançamento</h2>
+          <div class="alternador" role="group" aria-label="Tipo do lançamento">
+            <button type="button" id="btnTipoReceita" class="tipo-receita" aria-pressed="true">Receita</button>
+            <button type="button" id="btnTipoDespesa" class="tipo-despesa" aria-pressed="false">Despesa</button>
+          </div>
+          <form id="formLancamento" novalidate>
+            <div class="campo">
+              <label for="campoDescricao">Descrição</label>
+              <input type="text" id="campoDescricao" placeholder="Ex.: Venda de produto, Aluguel…" maxlength="90" autocomplete="off" />
+            </div>
+            <div class="dois">
+              <div class="campo">
+                <label for="campoValor">Valor (R$)</label>
+                <input type="text" id="campoValor" inputmode="decimal" placeholder="0,00" autocomplete="off" />
+              </div>
+              <div class="campo">
+                <label for="campoData">Data</label>
+                <input type="date" id="campoData" />
+              </div>
+            </div>
+            <div class="campo">
+              <label for="campoCategoria">Categoria</label>
+              <input type="text" id="campoCategoria" list="listaCategorias" placeholder="Escolha ou digite a sua" maxlength="40" autocomplete="off" />
+              <datalist id="listaCategorias"></datalist>
+            </div>
+            <p class="erro" id="erroForm" role="alert"></p>
+            <button type="submit" class="btn primario" id="btnSalvar">Adicionar receita</button>
+            <button type="button" class="btn secundario" id="btnCancelarEdicao">Cancelar edição</button>
+          </form>
+        </section>
+
+        <div class="coluna-dir">
+          <section class="cartao" aria-labelledby="tituloGrafico">
+            <h2 id="tituloGrafico">Fluxo por dia</h2>
+            <canvas id="grafico" height="240" aria-label="Gráfico de barras com receitas e despesas por dia"></canvas>
+            <div class="legenda">
+              <span><span class="ponto" style="background: var(--green)"></span>Receitas do dia</span>
+              <span><span class="ponto" style="background: var(--red)"></span>Despesas do dia</span>
+            </div>
+          </section>
+
+          <section class="cartao" aria-labelledby="tituloBreakdown">
+            <h2 id="tituloBreakdown">Para onde vai o dinheiro</h2>
+            <div class="bd-grupo">
+              <h3>Receitas por categoria</h3>
+              <div id="breakdownReceitas"></div>
+            </div>
+            <div class="bd-grupo">
+              <h3>Despesas por categoria</h3>
+              <div id="breakdownDespesas"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="acoes">
+        <button type="button" class="btn" id="btnExportar">Exportar CSV</button>
+        <button type="button" class="btn" id="btnImportar">Importar CSV</button>
+        <input type="file" id="arquivoCsv" accept=".csv,text/csv,text/plain" hidden />
+        <button type="button" class="btn" id="btnExemplo">Carregar exemplo fictício (Loja Exemplo)</button>
+        <button type="button" class="btn perigo" id="btnLimpar">Limpar tudo</button>
+      </div>
+      <div class="status" id="statusMsg" role="status" aria-live="polite"></div>
+
+      <section class="cartao secao-tabela" aria-labelledby="tituloTabela">
+        <h2 id="tituloTabela">Lançamentos</h2>
+        <div class="tabela-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Descrição</th>
+                <th>Categoria</th>
+                <th>Tipo</th>
+                <th class="num">Valor</th>
+                <th class="num">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="corpoTabela"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        Nexus Cybersecurity · Pedro Leal — ferramenta de controle financeiro pessoal e de pequenos negócios.
+      </footer>
+    </div>
+
+    <div class="modal-fundo" id="modalFundo">
+      <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTexto">
+        <p id="modalTexto"></p>
+        <div class="botoes">
+          <button type="button" class="btn" id="modalCancelar">Cancelar</button>
+          <button type="button" class="btn" id="modalConfirmar">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var CHAVE = "nexus-controle-financeiro-v1";
+        var fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+        var CATEGORIAS = {
+          receita: ["Vendas", "Serviços", "Aluguel recebido", "Investimentos", "Outros"],
+          despesa: ["Estrutura", "Estoque", "Contas", "Pessoal", "Marketing", "Transporte", "Taxas", "Manutenção", "Escritório", "Outros"]
+        };
+
+        var EXEMPLO = [
+          { tipo: "despesa", descricao: "Aluguel do ponto — Loja Exemplo", valor: 1200.00, categoria: "Estrutura", data: "2026-01-02" },
+          { tipo: "receita", descricao: "Venda de produtos — Loja Exemplo", valor: 2450.00, categoria: "Vendas", data: "2026-01-05" },
+          { tipo: "despesa", descricao: "Compra de mercadorias — Loja Exemplo", valor: 845.60, categoria: "Estoque", data: "2026-01-06" },
+          { tipo: "receita", descricao: "Prestação de serviços — Loja Exemplo", valor: 1280.00, categoria: "Serviços", data: "2026-01-09" },
+          { tipo: "despesa", descricao: "Conta de energia — Loja Exemplo", valor: 212.35, categoria: "Contas", data: "2026-01-10" },
+          { tipo: "despesa", descricao: "Internet e telefone — Loja Exemplo", valor: 139.90, categoria: "Contas", data: "2026-01-12" },
+          { tipo: "receita", descricao: "Venda de produtos — Loja Exemplo", valor: 1890.00, categoria: "Vendas", data: "2026-01-14" },
+          { tipo: "despesa", descricao: "Pagamento a fornecedor — Loja Exemplo", valor: 620.00, categoria: "Estoque", data: "2026-01-15" },
+          { tipo: "receita", descricao: "Consultoria — Loja Exemplo", valor: 950.00, categoria: "Serviços", data: "2026-01-19" },
+          { tipo: "despesa", descricao: "Divulgação em redes sociais — Loja Exemplo", valor: 180.00, categoria: "Marketing", data: "2026-01-20" },
+          { tipo: "despesa", descricao: "Manutenção de equipamentos — Loja Exemplo", valor: 154.55, categoria: "Manutenção", data: "2026-01-22" },
+          { tipo: "receita", descricao: "Venda online — Loja Exemplo", valor: 760.00, categoria: "Vendas", data: "2026-01-23" },
+          { tipo: "despesa", descricao: "Taxas e tarifas bancárias — Loja Exemplo", valor: 98.00, categoria: "Taxas", data: "2026-01-26" },
+          { tipo: "receita", descricao: "Venda de produtos — Loja Exemplo", valor: 550.00, categoria: "Vendas", data: "2026-01-28" },
+          { tipo: "despesa", descricao: "Material de escritório — Loja Exemplo", valor: 220.00, categoria: "Escritório", data: "2026-01-30" }
+        ];
+
+        var lancamentos = [];
+        var tipoAtual = "receita";
+        var editandoId = null;
+        var idSeq = 0;
+
+        var $ = function (id) { return document.getElementById(id); };
+        var els = {
+          totalReceitas: $("totalReceitas"), totalDespesas: $("totalDespesas"), totalResultado: $("totalResultado"),
+          seloResultado: $("seloResultado"), contReceitas: $("contReceitas"), contDespesas: $("contDespesas"),
+          corpoTabela: $("corpoTabela"), banner: $("bannerExemplo"), status: $("statusMsg"),
+          form: $("formLancamento"), descricao: $("campoDescricao"), valor: $("campoValor"),
+          data: $("campoData"), categoria: $("campoCategoria"), listaCategorias: $("listaCategorias"),
+          erro: $("erroForm"), btnSalvar: $("btnSalvar"), btnCancelar: $("btnCancelarEdicao"),
+          btnTipoR: $("btnTipoReceita"), btnTipoD: $("btnTipoDespesa"),
+          bdR: $("breakdownReceitas"), bdD: $("breakdownDespesas"),
+          grafico: $("grafico"), arquivo: $("arquivoCsv"),
+          modalFundo: $("modalFundo"), modalTexto: $("modalTexto"),
+          modalConfirmar: $("modalConfirmar"), modalCancelar: $("modalCancelar")
+        };
+
+        function novoId() {
+          idSeq += 1;
+          return Date.now().toString(36) + "-" + idSeq + "-" + Math.floor(Math.random() * 1e6).toString(36);
+        }
+
+        function salvar() {
+          try { localStorage.setItem(CHAVE, JSON.stringify(lancamentos)); } catch (e) { /* armazenamento indisponível */ }
+        }
+        function carregarSalvos() {
+          try {
+            var bruto = localStorage.getItem(CHAVE);
+            if (!bruto) return [];
+            var arr = JSON.parse(bruto);
+            if (!Array.isArray(arr)) return [];
+            return arr.filter(function (l) {
+              return l && (l.tipo === "receita" || l.tipo === "despesa") &&
+                typeof l.valor === "number" && isFinite(l.valor) && l.valor > 0 &&
+                typeof l.data === "string" && /^\d{4}-\d{2}-\d{2}$/.test(l.data);
+            }).map(function (l) {
+              return {
+                id: String(l.id || novoId()), tipo: l.tipo,
+                descricao: String(l.descricao || "Sem descrição"),
+                valor: Math.round(l.valor * 100) / 100,
+                categoria: String(l.categoria || "Outros"),
+                data: l.data, exemplo: !!l.exemplo
+              };
+            });
+          } catch (e) { return []; }
+        }
+
+        function formatarData(iso) {
+          var p = iso.split("-");
+          return p[2] + "/" + p[1] + "/" + p[0];
+        }
+        function hojeISO() {
+          var d = new Date();
+          var m = String(d.getMonth() + 1).padStart(2, "0");
+          var dia = String(d.getDate()).padStart(2, "0");
+          return d.getFullYear() + "-" + m + "-" + dia;
+        }
+        function analisarValor(texto) {
+          if (texto == null) return NaN;
+          var s = String(texto).replace(/R\$\s?/g, "").replace(/\s/g, "").trim();
+          if (!s) return NaN;
+          if (s.indexOf(",") >= 0) { s = s.replace(/\./g, "").replace(",", "."); }
+          var n = parseFloat(s);
+          return isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+        }
+
+        function mostrarStatus(msg) {
+          els.status.textContent = msg;
+          els.status.classList.add("visivel");
+          clearTimeout(mostrarStatus._t);
+          mostrarStatus._t = setTimeout(function () { els.status.classList.remove("visivel"); }, 7000);
+        }
+        function mostrarErro(msg) {
+          els.erro.textContent = msg;
+          els.erro.classList.add("visivel");
+        }
+        function limparErro() { els.erro.classList.remove("visivel"); els.erro.textContent = ""; }
+
+        /* ---------- Modal de confirmação ---------- */
+        var modalCallback = null;
+        function pedirConfirmacao(texto, rotuloConfirmar, perigoso, aoConfirmar) {
+          els.modalTexto.textContent = texto;
+          els.modalConfirmar.textContent = rotuloConfirmar || "Confirmar";
+          els.modalConfirmar.classList.toggle("confirmar-perigo", !!perigoso);
+          modalCallback = aoConfirmar;
+          els.modalFundo.classList.add("aberto");
+          els.modalConfirmar.focus();
+        }
+        function fecharModal() { els.modalFundo.classList.remove("aberto"); modalCallback = null; }
+        els.modalCancelar.addEventListener("click", fecharModal);
+        els.modalFundo.addEventListener("click", function (e) { if (e.target === els.modalFundo) fecharModal(); });
+        els.modalConfirmar.addEventListener("click", function () {
+          var cb = modalCallback; fecharModal(); if (cb) cb();
+        });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") fecharModal(); });
+
+        /* ---------- Tipo / categorias ---------- */
+        function definirTipo(tipo) {
+          tipoAtual = tipo;
+          els.btnTipoR.setAttribute("aria-pressed", tipo === "receita" ? "true" : "false");
+          els.btnTipoD.setAttribute("aria-pressed", tipo === "despesa" ? "true" : "false");
+          els.listaCategorias.innerHTML = "";
+          CATEGORIAS[tipo].forEach(function (c) {
+            var opt = document.createElement("option"); opt.value = c; els.listaCategorias.appendChild(opt);
+          });
+          if (!editandoId) {
+            els.btnSalvar.textContent = tipo === "receita" ? "Adicionar receita" : "Adicionar despesa";
+          }
+        }
+        els.btnTipoR.addEventListener("click", function () { definirTipo("receita"); });
+        els.btnTipoD.addEventListener("click", function () { definirTipo("despesa"); });
+
+        /* ---------- Render ---------- */
+        function totais() {
+          var r = 0, d = 0, cr = 0, cd = 0;
+          lancamentos.forEach(function (l) {
+            if (l.tipo === "receita") { r += l.valor; cr++; } else { d += l.valor; cd++; }
+          });
+          return { r: r, d: d, cr: cr, cd: cd, resultado: r - d };
+        }
+
+        function renderTotais() {
+          var t = totais();
+          els.totalReceitas.textContent = fmtBRL.format(t.r);
+          els.totalDespesas.textContent = fmtBRL.format(t.d);
+          els.totalResultado.textContent = fmtBRL.format(t.resultado);
+          els.totalResultado.className = "valor " + (t.resultado > 0 ? "verde" : t.resultado < 0 ? "vermelho" : "");
+          els.contReceitas.textContent = t.cr + (t.cr === 1 ? " lançamento" : " lançamentos");
+          els.contDespesas.textContent = t.cd + (t.cd === 1 ? " lançamento" : " lançamentos");
+          if (lancamentos.length === 0) {
+            els.seloResultado.textContent = "Sem movimentação"; els.seloResultado.className = "selo zero";
+          } else if (t.resultado > 0) {
+            els.seloResultado.textContent = "Lucro no período"; els.seloResultado.className = "selo lucro";
+          } else if (t.resultado < 0) {
+            els.seloResultado.textContent = "Prejuízo no período"; els.seloResultado.className = "selo prejuizo";
+          } else {
+            els.seloResultado.textContent = "Receitas e despesas empatadas"; els.seloResultado.className = "selo zero";
+          }
+        }
+
+        function renderBreakdown(alvo, tipo, totalTipo, classeBarra) {
+          alvo.innerHTML = "";
+          if (totalTipo <= 0) {
+            var p = document.createElement("p"); p.className = "vazio";
+            p.textContent = tipo === "receita" ? "Nenhuma receita registrada ainda." : "Nenhuma despesa registrada ainda.";
+            alvo.appendChild(p); return;
+          }
+          var grupos = {};
+          lancamentos.forEach(function (l) {
+            if (l.tipo === tipo) grupos[l.categoria] = (grupos[l.categoria] || 0) + l.valor;
+          });
+          var itens = Object.keys(grupos).map(function (k) { return { nome: k, valor: grupos[k] }; })
+            .sort(function (a, b) { return b.valor - a.valor; });
+          itens.forEach(function (item) {
+            var pct = (item.valor / totalTipo) * 100;
+            var linha = document.createElement("div"); linha.className = "bd-linha";
+            var topo = document.createElement("div"); topo.className = "bd-topo";
+            var nome = document.createElement("span"); nome.className = "nome"; nome.textContent = item.nome;
+            var num = document.createElement("span"); num.className = "num";
+            num.textContent = fmtBRL.format(item.valor) + " · " + pct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
+            topo.appendChild(nome); topo.appendChild(num);
+            var trilha = document.createElement("div"); trilha.className = "bd-trilha";
+            var barra = document.createElement("div"); barra.className = "bd-barra " + classeBarra;
+            barra.style.width = Math.max(pct, 1.5) + "%";
+            trilha.appendChild(barra);
+            linha.appendChild(topo); linha.appendChild(trilha);
+            alvo.appendChild(linha);
+          });
+        }
+
+        function renderTabela() {
+          els.corpoTabela.innerHTML = "";
+          if (lancamentos.length === 0) {
+            var tr = document.createElement("tr"); tr.className = "linha-vazia";
+            var td = document.createElement("td"); td.colSpan = 6;
+            td.textContent = "Nenhum lançamento ainda. Adicione a primeira receita ou despesa no formulário, importe um CSV ou carregue o exemplo fictício da Loja Exemplo.";
+            tr.appendChild(td); els.corpoTabela.appendChild(tr); return;
+          }
+          var ordenados = lancamentos.slice().sort(function (a, b) {
+            if (a.data !== b.data) return a.data < b.data ? 1 : -1;
+            return 0;
+          });
+          ordenados.forEach(function (l) {
+            var tr = document.createElement("tr");
+            function celula(rotulo, texto, classe) {
+              var td = document.createElement("td");
+              td.setAttribute("data-rotulo", rotulo);
+              if (classe) td.className = classe;
+              td.textContent = texto;
+              return td;
+            }
+            tr.appendChild(celula("Data", formatarData(l.data)));
+            var tdDesc = document.createElement("td");
+            tdDesc.setAttribute("data-rotulo", "Descrição");
+            var span = document.createElement("span"); span.className = "desc"; span.textContent = l.descricao;
+            tdDesc.appendChild(span);
+            tr.appendChild(tdDesc);
+            tr.appendChild(celula("Categoria", l.categoria));
+            var tdTipo = document.createElement("td");
+            tdTipo.setAttribute("data-rotulo", "Tipo");
+            var tag = document.createElement("span");
+            tag.className = "tag " + l.tipo;
+            tag.textContent = l.tipo === "receita" ? "Receita" : "Despesa";
+            tdTipo.appendChild(tag);
+            tr.appendChild(tdTipo);
+            var tdValor = celula("Valor", (l.tipo === "despesa" ? "− " : "+ ") + fmtBRL.format(l.valor), "num");
+            tdValor.style.color = l.tipo === "receita" ? "var(--green)" : "var(--red)";
+            tdValor.style.fontWeight = "700";
+            tr.appendChild(tdValor);
+            var tdAcoes = document.createElement("td");
+            tdAcoes.className = "linha-acoes"; tdAcoes.setAttribute("data-rotulo", "Ações");
+            var bEditar = document.createElement("button");
+            bEditar.type = "button"; bEditar.className = "btn-mini"; bEditar.textContent = "Editar";
+            bEditar.addEventListener("click", function () { iniciarEdicao(l.id); });
+            var bExcluir = document.createElement("button");
+            bExcluir.type = "button"; bExcluir.className = "btn-mini excluir"; bExcluir.textContent = "Excluir";
+            bExcluir.addEventListener("click", function () {
+              pedirConfirmacao("Excluir o lançamento “" + l.descricao + "” (" + fmtBRL.format(l.valor) + ")? Essa ação não pode ser desfeita.", "Excluir", true, function () {
+                lancamentos = lancamentos.filter(function (x) { return x.id !== l.id; });
+                if (editandoId === l.id) cancelarEdicao();
+                salvar(); renderTudo();
+                mostrarStatus("Lançamento excluído.");
+              });
+            });
+            tdAcoes.appendChild(bEditar); tdAcoes.appendChild(bExcluir);
+            tr.appendChild(tdAcoes);
+            els.corpoTabela.appendChild(tr);
+          });
+        }
+
+        /* ---------- Gráfico ---------- */
+        function cores() {
+          var cs = getComputedStyle(document.documentElement);
+          return {
+            verde: cs.getPropertyValue("--green").trim() || "#178a4c",
+            vermelho: cs.getPropertyValue("--red").trim() || "#c62f3b",
+            linha: cs.getPropertyValue("--line").trim() || "#ccc",
+            texto: cs.getPropertyValue("--ink-soft").trim() || "#666"
+          };
+        }
+        function desenharGrafico() {
+          var canvas = els.grafico;
+          var dpr = window.devicePixelRatio || 1;
+          var larguraCss = canvas.clientWidth;
+          var alturaCss = 240;
+          if (canvas.width !== Math.round(larguraCss * dpr) || canvas.height !== Math.round(alturaCss * dpr)) {
+            canvas.width = Math.round(larguraCss * dpr);
+            canvas.height = Math.round(alturaCss * dpr);
+          }
+          var ctx = canvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, larguraCss, alturaCss);
+          var c = cores();
+          ctx.font = "11px Archivo, Segoe UI, sans-serif";
+
+          var porDia = {};
+          lancamentos.forEach(function (l) {
+            if (!porDia[l.data]) porDia[l.data] = { r: 0, d: 0 };
+            if (l.tipo === "receita") porDia[l.data].r += l.valor; else porDia[l.data].d += l.valor;
+          });
+          var dias = Object.keys(porDia).sort();
+          var padTop = 16, padBottom = 28, padX = 6;
+          var plotH = alturaCss - padTop - padBottom;
+          var baseY = padTop + plotH;
+
+          ctx.strokeStyle = c.linha; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(padX, baseY + 0.5); ctx.lineTo(larguraCss - padX, baseY + 0.5); ctx.stroke();
+
+          if (dias.length === 0) {
+            ctx.fillStyle = c.texto; ctx.textAlign = "center";
+            ctx.font = "13px Archivo, Segoe UI, sans-serif";
+            ctx.fillText("Sem lançamentos para mostrar o fluxo.", larguraCss / 2, alturaCss / 2);
+            return;
+          }
+          var max = 0;
+          dias.forEach(function (dia) { max = Math.max(max, porDia[dia].r, porDia[dia].d); });
+          if (max <= 0) max = 1;
+
+          ctx.fillStyle = c.texto; ctx.textAlign = "left";
+          ctx.font = "11px Archivo, Segoe UI, sans-serif";
+          ctx.fillText("maior dia: " + fmtBRL.format(max), padX, 11);
+
+          var grupoW = (larguraCss - padX * 2) / dias.length;
+          var barraW = Math.max(3, Math.min(24, grupoW * 0.32));
+          var mostrarRotulo = dias.length <= 16;
+          var passo = mostrarRotulo ? 1 : Math.ceil(dias.length / 12);
+
+          dias.forEach(function (dia, i) {
+            var centro = padX + grupoW * i + grupoW / 2;
+            var v = porDia[dia];
+            var hR = (v.r / max) * plotH;
+            var hD = (v.d / max) * plotH;
+            if (v.r > 0) { ctx.fillStyle = c.verde; ctx.fillRect(centro - barraW - 1, baseY - hR, barraW, hR); }
+            if (v.d > 0) { ctx.fillStyle = c.vermelho; ctx.fillRect(centro + 1, baseY - hD, barraW, hD); }
+            if (i % passo === 0) {
+              var p = dia.split("-");
+              ctx.fillStyle = c.texto; ctx.textAlign = "center";
+              ctx.fillText(p[2] + "/" + p[1], centro, baseY + 16);
+            }
+          });
+        }
+
+        function renderBanner() {
+          var temExemplo = lancamentos.some(function (l) { return l.exemplo; });
+          els.banner.classList.toggle("visivel", temExemplo);
+        }
+
+        function renderTudo() {
+          var t = totais();
+          renderTotais();
+          renderBreakdown(els.bdR, "receita", t.r, "verde");
+          renderBreakdown(els.bdD, "despesa", t.d, "vermelha");
+          renderTabela();
+          renderBanner();
+          desenharGrafico();
+        }
+
+        /* ---------- Formulário ---------- */
+        function cancelarEdicao() {
+          editandoId = null;
+          els.form.reset();
+          els.data.value = hojeISO();
+          els.btnCancelar.classList.remove("visivel");
+          els.btnSalvar.textContent = tipoAtual === "receita" ? "Adicionar receita" : "Adicionar despesa";
+          limparErro();
+        }
+        function iniciarEdicao(id) {
+          var l = null;
+          lancamentos.forEach(function (x) { if (x.id === id) l = x; });
+          if (!l) return;
+          editandoId = id;
+          definirTipo(l.tipo);
+          els.descricao.value = l.descricao;
+          els.valor.value = l.valor.toFixed(2).replace(".", ",");
+          els.data.value = l.data;
+          els.categoria.value = l.categoria;
+          els.btnSalvar.textContent = "Salvar alterações";
+          els.btnCancelar.classList.add("visivel");
+          limparErro();
+          els.descricao.focus();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        els.btnCancelar.addEventListener("click", cancelarEdicao);
+
+        els.form.addEventListener("submit", function (e) {
+          e.preventDefault();
+          limparErro();
+          var descricao = els.descricao.value.trim();
+          var valor = analisarValor(els.valor.value);
+          var data = els.data.value;
+          var categoria = els.categoria.value.trim() || "Outros";
+          if (!descricao) { mostrarErro("Escreva uma descrição para o lançamento."); els.descricao.focus(); return; }
+          if (isNaN(valor) || valor <= 0) { mostrarErro("Informe um valor maior que zero. Use vírgula para os centavos, ex.: 250,90."); els.valor.focus(); return; }
+          if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) { mostrarErro("Escolha uma data válida."); els.data.focus(); return; }
+          if (editandoId) {
+            lancamentos.forEach(function (x) {
+              if (x.id === editandoId) {
+                x.tipo = tipoAtual; x.descricao = descricao; x.valor = valor; x.data = data; x.categoria = categoria;
+              }
+            });
+            mostrarStatus("Lançamento atualizado.");
+            cancelarEdicao();
+          } else {
+            lancamentos.push({ id: novoId(), tipo: tipoAtual, descricao: descricao, valor: valor, categoria: categoria, data: data, exemplo: false });
+            els.form.reset();
+            els.data.value = hojeISO();
+            mostrarStatus((tipoAtual === "receita" ? "Receita" : "Despesa") + " adicionada: " + fmtBRL.format(valor) + ".");
+          }
+          salvar(); renderTudo();
+        });
+
+        /* ---------- CSV ---------- */
+        function escaparCsv(s) {
+          s = String(s == null ? "" : s);
+          if (/[";\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+          return s;
+        }
+        function exportarCsv() {
+          if (lancamentos.length === 0) { mostrarStatus("Nada para exportar: ainda não há lançamentos."); return; }
+          var ordenados = lancamentos.slice().sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+          var linhas = ["Data;Tipo;Descrição;Categoria;Valor"];
+          ordenados.forEach(function (l) {
+            linhas.push([
+              formatarData(l.data),
+              l.tipo === "receita" ? "Receita" : "Despesa",
+              escaparCsv(l.descricao),
+              escaparCsv(l.categoria),
+              l.valor.toFixed(2).replace(".", ",")
+            ].join(";"));
+          });
+          var blob = new Blob(["\uFEFF" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url; a.download = "controle-financeiro.csv";
+          document.body.appendChild(a); a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          mostrarStatus("CSV exportado com " + ordenados.length + (ordenados.length === 1 ? " lançamento." : " lançamentos."));
+        }
+
+        function dividirLinhaCsv(linha, sep) {
+          var campos = [], atual = "", dentroAspas = false;
+          for (var i = 0; i < linha.length; i++) {
+            var ch = linha[i];
+            if (dentroAspas) {
+              if (ch === '"') {
+                if (linha[i + 1] === '"') { atual += '"'; i++; } else { dentroAspas = false; }
+              } else { atual += ch; }
+            } else if (ch === '"') { dentroAspas = true; }
+            else if (ch === sep) { campos.push(atual); atual = ""; }
+            else { atual += ch; }
+          }
+          campos.push(atual);
+          return campos.map(function (c) { return c.trim(); });
+        }
+        function dataDeTexto(s) {
+          s = String(s || "").trim();
+          var m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+          if (m) {
+            var iso = m[3] + "-" + m[2] + "-" + m[1];
+            var d = new Date(m[3], m[2] - 1, m[1]);
+            if (d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1]) return iso;
+            return null;
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+            var p = s.split("-");
+            var d2 = new Date(+p[0], +p[1] - 1, +p[2]);
+            if (d2.getFullYear() === +p[0] && d2.getMonth() === +p[1] - 1 && d2.getDate() === +p[2]) return s;
+          }
+          return null;
+        }
+        function importarCsv(texto) {
+          var linhas = String(texto).replace(/^\uFEFF/, "").split(/\r?\n/);
+          var adicionados = 0, ignorados = 0;
+          linhas.forEach(function (linhaBruta, idx) {
+            var linha = linhaBruta.trim();
+            if (!linha) return;
+            var sep = (linha.split(";").length >= linha.split(",").length && linha.indexOf(";") >= 0) ? ";" : ",";
+            var campos = dividirLinhaCsv(linha, sep);
+            if (idx === 0 && /data/i.test(campos[0]) && /tipo/i.test(campos[1] || "")) return; // cabeçalho
+            if (campos.length < 5) { ignorados++; return; }
+            var data = dataDeTexto(campos[0]);
+            var tipoTxt = (campos[1] || "").toLowerCase();
+            var tipo = tipoTxt.indexOf("receita") === 0 ? "receita" : tipoTxt.indexOf("despesa") === 0 ? "despesa" : null;
+            var valor = analisarValor(campos[4]);
+            if (!data || !tipo || isNaN(valor) || valor <= 0) { ignorados++; return; }
+            lancamentos.push({
+              id: novoId(), tipo: tipo,
+              descricao: campos[2] || "Sem descrição",
+              categoria: campos[3] || "Outros",
+              valor: valor, data: data, exemplo: false
+            });
+            adicionados++;
+          });
+          salvar(); renderTudo();
+          if (adicionados === 0 && ignorados === 0) {
+            mostrarStatus("O arquivo não tinha nenhuma linha de lançamento para importar.");
+          } else {
+            mostrarStatus("Importação concluída: " + adicionados + (adicionados === 1 ? " lançamento adicionado" : " lançamentos adicionados") +
+              " e " + ignorados + (ignorados === 1 ? " linha ignorada" : " linhas ignoradas") + " (vazias ou inválidas não entram).");
+          }
+        }
+        $("btnExportar").addEventListener("click", exportarCsv);
+        $("btnImportar").addEventListener("click", function () { els.arquivo.click(); });
+        els.arquivo.addEventListener("change", function () {
+          var f = els.arquivo.files && els.arquivo.files[0];
+          if (!f) return;
+          var leitor = new FileReader();
+          leitor.onload = function () { importarCsv(String(leitor.result || "")); };
+          leitor.onerror = function () { mostrarStatus("Não foi possível ler o arquivo selecionado."); };
+          leitor.readAsText(f, "UTF-8");
+          els.arquivo.value = "";
+        });
+
+        /* ---------- Exemplo e limpar ---------- */
+        function carregarExemplo() {
+          EXEMPLO.forEach(function (e) {
+            lancamentos.push({ id: novoId(), tipo: e.tipo, descricao: e.descricao, valor: e.valor, categoria: e.categoria, data: e.data, exemplo: true });
+          });
+          salvar(); renderTudo();
+          mostrarStatus("Exemplo fictício carregado: 15 lançamentos de janeiro de 2026 — receitas de R$ 7.880,00, despesas de R$ 3.670,40 e resultado de R$ 4.209,60.");
+        }
+        $("btnExemplo").addEventListener("click", function () {
+          if (lancamentos.length > 0) {
+            pedirConfirmacao("Você já tem " + lancamentos.length + (lancamentos.length === 1 ? " lançamento" : " lançamentos") +
+              ". Carregar o exemplo fictício vai adicionar os 15 lançamentos da Loja Exemplo junto aos seus. Continuar?", "Carregar exemplo", false, carregarExemplo);
+          } else { carregarExemplo(); }
+        });
+        $("btnLimpar").addEventListener("click", function () {
+          if (lancamentos.length === 0) { mostrarStatus("A planilha já está vazia."); return; }
+          pedirConfirmacao("Apagar todos os " + lancamentos.length + (lancamentos.length === 1 ? " lançamento" : " lançamentos") +
+            " e começar do zero? Essa ação não pode ser desfeita.", "Limpar tudo", true, function () {
+            lancamentos = [];
+            cancelarEdicao();
+            salvar(); renderTudo();
+            mostrarStatus("Tudo apagado. A planilha voltou a ficar vazia.");
+          });
+        });
+
+        /* ---------- Início ---------- */
+        lancamentos = carregarSalvos();
+        els.data.value = hojeISO();
+        definirTipo("receita");
+        renderTudo();
+
+        var redimTimer = null;
+        window.addEventListener("resize", function () {
+          clearTimeout(redimTimer);
+          redimTimer = setTimeout(desenharGrafico, 120);
+        });
+        if (window.matchMedia) {
+          var mq = window.matchMedia("(prefers-color-scheme: dark)");
+          if (mq.addEventListener) mq.addEventListener("change", desenharGrafico);
+        }
+      })();
+    </script>
+  </body>
+</html>
